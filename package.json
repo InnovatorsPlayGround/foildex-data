@@ -1,0 +1,19 @@
+{
+  "name": "foildex-data",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Card list, prices and looks of Pokémon cards for FoilDex, renewed every day.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "due": "node pipeline/due.ts",
+    "daily": "node pipeline/daily.ts",
+    "share": "node pipeline/share.ts"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.164.0",
+    "sharp": "^0.35.6"
+  }
+}

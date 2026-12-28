@@ -1,0 +1,80 @@
+# Once a day: new prices, and new sets when there are any. The result goes to the branch `data`, where phones read it.
+name: Daily update
+
+on:
+  schedule:
+    # The shop's prices are renewed around 20:00 UTC. The later runs only do something if there was nothing new before.
+    - cron: '41 20 * * *'
+    - cron: '47 22 * * *'
+    - cron: '23 2 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Update even if there are no newer prices
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: daily
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: The files as they are
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY"
+          if git ls-remote --exit-code --heads "$url" data > /dev/null; then
+            git clone --quiet --depth 1 --single-branch --branch data "$url" before
+          elif [ $? = 2 ]; then
+            echo "There is no branch called data yet, so this starts from the files in seed/."
+            git init --quiet before
+            cp -r seed/. before/
+          else
+            exit 1
+          fi
+      - name: Is there anything new?
+        id: check
+        env:
+          FORCE: ${{ inputs.force }}
+        run: node pipeline/due.ts before
+      - name: The card databases
+        if: steps.check.outputs.due == 'true'
+        run: |
+          get() {
+            for i in 1 2 3; do
+              git clone --quiet --depth 1 "$1" "$2" && return
+              sleep $((i * 20))
+            done
+            echo "::warning::$1 is not there"
+          }
+          get https://github.com/tcgdex/cards-database db/tcgdex
+          get https://github.com/PokemonTCG/pokemon-tcg-data db/ptcg
+      - name: Cards and prices
+        if: steps.check.outputs.due == 'true'
+        run: |
+          mkdir new
+          node pipeline/daily.ts db/tcgdex db/ptcg before new
+      - name: Share them
+        if: steps.check.outputs.due == 'true'
+        env:
+          TOKEN: ${{ github.token }}
+        run: node pipeline/share.ts new before "https://github.com/$GITHUB_REPOSITORY"
+      - name: Keep the schedule going
+        # GitHub stops the schedules of repositories nobody has pushed to for 60 days, unless they are switched on again.
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/enable"
