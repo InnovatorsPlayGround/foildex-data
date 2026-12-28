@@ -22,9 +22,9 @@ https://raw.githubusercontent.com/InnovatorsPlayGround/foildex-data/<commit>/pri
 
 ## What happens every day
 
-[`daily.yml`](.github/workflows/daily.yml) runs three small programs:
+GitHub starts [`daily.yml`](.github/workflows/daily.yml) every three hours, because it can be hours late or leave a run out. It has three small programs:
 
-1. `pipeline/due.ts` asks whether there are newer prices. If not, that was it for now.
+1. `pipeline/due.ts` asks whether there are newer prices, once the ones here are 23 hours old. If not, that was it for now.
 2. `pipeline/daily.ts` reads the card databases and the shops' lists, and makes the new files from the ones before.
    - A set that is new gets its cards, its sealed products and its prices. Its pictures are looked at once, and turned into the 128 numbers a card that the scanner compares. The pictures themselves aren't kept.
    - A card keeps its id for good. If a card or a set has to move, the list says where it went, so a collection can follow.
@@ -46,7 +46,7 @@ mkdir new && node pipeline/daily.ts db/tcgdex db/ptcg seed new
 
 ## Thanks
 
-- [TCGCSV](https://tcgcsv.com) shares TCGplayer's lists and market prices every day, for free. It asks scripts to come by once a day and to look at one small file first, and this one does.
+- [TCGCSV](https://tcgcsv.com) shares TCGplayer's lists and market prices every day, for free. It asks scripts to fetch them only once a day and to look at one small file first, and this one does.
 - [TCGdex](https://tcgdex.dev) and everyone who adds to its [cards-database](https://github.com/tcgdex/cards-database): most of the card list, and most of the pictures. MIT License, see [licences/tcgdex-cards-database.txt](licences/tcgdex-cards-database.txt).
 - [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data): details of older English cards.
 - [Cardmarket](https://www.cardmarket.com): its public price guide and product list, for European prices.

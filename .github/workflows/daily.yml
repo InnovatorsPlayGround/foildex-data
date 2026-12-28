@@ -3,10 +3,9 @@ name: Daily update
 
 on:
   schedule:
-    # The shop's prices are renewed around 20:00 UTC. The later runs only do something if there was nothing new before.
-    - cron: '41 20 * * *'
-    - cron: '47 22 * * *'
-    - cron: '23 2 * * *'
+    # The shop's prices are renewed around 20:00 UTC. GitHub can start a run hours late or leave it out, so there is one
+    # every three hours, day and night. The first after the new prices fetches them, and the others end at once.
+    - cron: '41 2-23/3 * * *'
   push:
     branches: [main]
   workflow_dispatch:
