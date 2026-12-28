@@ -65,6 +65,11 @@ export class History {
   has(set: string) {
     return this.packs.has(set);
   }
+  /** A longer history of a set has come. */
+  put(set: string, pack: HistoryPack) {
+    this.packs.set(set, pack);
+    this.version++;
+  }
   need(sets: Iterable<string>): Promise<void> {
     const jobs: Promise<void>[] = [];
     for (const s of new Set(sets))
@@ -98,8 +103,8 @@ export class History {
       });
     for (const [d, v] of this.trail[key] ?? []) out.set(d, v / 100);
     const now = best(q);
-    if (now && q.on) out.set(dayNumber(q.on), now.amount);
-    return [...out].map(([day, v]) => ({ day, v })).sort((a, b) => a.day - b.day);
+    if (now && prices.day) out.set(dayNumber(prices.day), now.amount);
+    return [...out].map(([day, v]) => ({ day: day + prices.ahead, v })).sort((a, b) => a.day - b.day);
   }
   series(card: Card, kind: string, x: Context): Point[] {
     const r = ratesOf(x).usd[x.settings.currency] ?? 1;
@@ -134,7 +139,12 @@ export const at = (s: Point[], day: number): number | null => {
  * What the cards owned today were worth on each past day. It measures the market, not
  * your shopping: buying a card never shows up as a "gain".
  */
-export function portfolio(copies: Copy[], h: History, x: Context, range: Range): Point[] {
+export function portfolio(
+  copies: readonly Pick<Copy, 'card' | 'print' | 'cond' | 'qty' | 'grade' | 'value'>[],
+  h: History,
+  x: Context,
+  range: Range,
+): Point[] {
   const lines: { s: Point[]; k: number }[] = [];
   let flat = 0;
   const days = new Set<number>(),

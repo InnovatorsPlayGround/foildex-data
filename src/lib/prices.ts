@@ -1,6 +1,6 @@
 import type { Card, Print } from './catalog.ts';
 import { isSpecial, parseKind, subTypes } from './kinds.ts';
-import { convert, type Rates } from './money.ts';
+import { convert, dayNumber, dayOf, type Rates } from './money.ts';
 
 /** Column-packed prices for every product, in cents; 0 means "no price". Ids are stored as gaps. */
 export interface PricePack {
@@ -43,33 +43,32 @@ export interface TcgRow {
   midPrice: number | null;
   highPrice: number | null;
 }
-export interface LiveGroup {
-  group: number;
-  on: string;
-  at: number;
-  rows: [number, string, number | null, number | null, number | null, number | null][];
-}
-
 const c = (v: number) => (v ? v / 100 : null);
 /** Anyone can ask €95,000 for a Croagunk. When nobody has bought one, an asking price only counts if it is in the
  *  region of what the dearest card of its set has sold for. */
 export const farFetched = (ask: number | null, dearest: number) => !!ask && ask > 50 && ask > dearest * 5;
 
 export class Prices {
+  /** The moment the American prices were renewed. */
+  at: number;
+  /** The day that was here. */
+  on: string;
+  /** The day that was by the world clock, by which price histories are kept, and how many days later it was here. */
   day: string;
+  ahead: number;
   rates: Rates;
-  version = 0;
   private tcg = new Map<number, Map<string, number>>();
   private cm = new Map<number, number>();
-  private live = new Map<number, Map<string, Quote>>();
-  groups = new Map<number, { on: string; at: number }>();
-
   private pack: PricePack;
 
-  constructor(pack: PricePack) {
+  constructor(pack: PricePack, rates: Rates = pack.rates ?? EMPTY_PACK.rates!) {
     this.pack = pack;
     this.day = pack.day;
-    this.rates = pack.rates;
+    // They are renewed at eight in the evening by the world clock: in Australia that is the next morning.
+    this.at = pack.at ?? (pack.day ? Date.parse(`${pack.day}T20:00:00Z`) : 0);
+    this.on = this.at ? dayOf(new Date(this.at)) : '';
+    this.ahead = this.at ? dayNumber(this.on) - dayNumber(this.day) : 0;
+    this.rates = rates;
     let id = 0;
     pack.tcg.id.forEach((d, i) => {
       id += d;
@@ -83,22 +82,7 @@ export class Prices {
       this.cm.set(id, i);
     });
   }
-  /** Newer rows fetched by the phone win over the bundled ones. */
-  apply(g: LiveGroup) {
-    if (g.on < this.day) return;
-    this.groups.set(g.group, { on: g.on, at: g.at });
-    this.version++;
-    const dearest = Math.max(0, ...g.rows.map((r) => r[2] ?? 0));
-    for (const [id, sub, market, ask, mid, high] of g.rows) {
-      const low = !market && farFetched(ask, dearest) ? null : ask;
-      let m = this.live.get(id);
-      if (!m) this.live.set(id, (m = new Map()));
-      m.set(sub, { src: 'tcgplayer', cur: 'USD', market, low, mid: low === ask ? mid : null, high, on: g.on, sub });
-    }
-  }
   product(id: number, sub: string): Quote | undefined {
-    const now = this.live.get(id)?.get(sub);
-    if (now) return now;
     const i = this.tcg.get(id)?.get(sub);
     if (i === undefined) return undefined;
     const t = this.pack.tcg;
@@ -109,12 +93,9 @@ export class Prices {
       low: c(t.lo[i]),
       mid: c(t.mi[i]),
       high: c(t.hi[i]),
-      on: this.day,
+      on: this.on,
       sub,
     };
-  }
-  private subsOf(id: number): string[] {
-    return [...new Set([...(this.live.get(id)?.keys() ?? []), ...(this.tcg.get(id)?.keys() ?? [])])];
   }
 
   /** Both markets' prices for one printing. A stamped or error printing never borrows the plain card's price. */
@@ -124,7 +105,7 @@ export class Prices {
     const shared = (k: 'tcg' | 'cm') =>
       special && card.prints.some((p) => p !== print && p[k] === print[k] && !isSpecial(p.kind));
     if (print.tcg && !shared('tcg')) {
-      const have = this.subsOf(print.tcg);
+      const have = [...(this.tcg.get(print.tcg)?.keys() ?? [])];
       const own = card.prints.filter((p) => p.tcg === print.tcg).length === 1;
       const sub =
         subTypes(print.kind).find((s) => have.includes(s)) ?? (own && have.length === 1 ? have[0] : undefined);

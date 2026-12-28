@@ -1,7 +1,7 @@
 import type { Card, Catalog, Print } from './catalog.ts';
 import { convert, type Rates } from './money.ts';
 import { price, type Priced, type Prices } from './prices.ts';
-import type { Copy, Settings } from './types.ts';
+import type { Condition, Copy, Settings } from './types.ts';
 
 export interface Context {
   catalog: Catalog;
@@ -22,6 +22,16 @@ export function printOf(card: Card, kind: string): Print {
 export function priceOf(card: Card, kind: string, x: Context): Priced | null {
   return price(x.prices.quotes(card, printOf(card, kind)), x.settings.prefer, x.settings.currency, ratesOf(x));
 }
+
+/** What one copy of something is worth in the condition it is in, or nothing if there is no price for it. */
+export function eachOf(k: { card: string; print: string; cond: Condition }, x: Context): number | null {
+  const card = x.catalog.find(k.card),
+    p = card && priceOf(card, k.print, x);
+  return p ? (p.amount * x.settings.cond[k.cond]) / 100 : null;
+}
+/** What some cards are worth together. Those without a price count for nothing. */
+export const sumOf = (l: readonly { card: string; print: string; cond: Condition; qty: number }[], x: Context) =>
+  l.reduce((s, k) => s + (eachOf(k, x) ?? 0) * k.qty, 0);
 
 /** The price that represents a card in lists, where no printing has been chosen: its first priced printing. */
 export function headline(card: Card, x: Context): { print: Print; priced: Priced } | null {

@@ -76,3 +76,10 @@ export function niceDay(day: string, year = true): string {
     ...(year ? { year: 'numeric' } : {}),
   });
 }
+/** A moment the way people say it: "today, 7:06 am", "28 Dec, 7:06 am". */
+export function niceMoment(ms: number, now = new Date()): string {
+  const day = dayOf(new Date(ms)),
+    ago = dayNumber(dayOf(now)) - dayNumber(day),
+    time = new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ');
+  return `${ago === 0 ? 'today' : ago === 1 ? 'yesterday' : niceDay(day, day.slice(0, 4) !== dayOf(now).slice(0, 4))}, ${time}`;
+}

@@ -85,6 +85,36 @@ export interface Scan {
   print: string;
   at: number;
 }
+/** A card that was scanned and is not in the collection yet. */
+export interface PileItem {
+  id: string;
+  card: string;
+  print: string;
+  cond: Condition;
+  qty: number;
+  at: number;
+  sure: boolean;
+  alts: string[];
+  /** Sorted onto the other pile: counted, but only added to the collection when asked. */ bulk?: boolean;
+}
+/** A pack that is being opened, or that was. */
+export interface Pack {
+  id: string;
+  /** The day it was opened. */
+  on: string;
+  /** What it cost, and nothing if it was a gift. */
+  paid: number;
+  cur: string;
+  /** The sealed product that it was, if that was in the collection: its line there, and which product. */
+  from?: { copy: string; card: string };
+  pulls: PileItem[];
+  /** Once it is finished: what everything in it was worth that day. */
+  got?: number;
+  /** The Pokémon in it that the Dex did not have yet. */
+  fresh?: number[];
+  /** Its cards are in the collection. */
+  kept?: boolean;
+}
 
 export interface Settings {
   currency: string;
@@ -95,11 +125,17 @@ export interface Settings {
   buzz: boolean;
   hide: boolean;
   tradeRate: number;
+  /** Deal check: which part of today's price to offer for a whole pile, in percent. */
+  offer: number;
   region: 'au' | 'us' | 'uk' | 'ca' | 'de';
   box: string;
   notify: boolean;
   rate: Record<string, number>;
   saveScans: boolean;
+  /** New cards and prices only come over Wi-Fi. */
+  wifi: boolean;
+  /** The scanner says which Pokémon a card shows. */
+  talk: boolean;
   /** Sort mode: what goes on the pile to keep. */
   sort: {
     /** The least a card must be worth, and the currency that was set in. */ min: number;
@@ -124,11 +160,14 @@ export const DEFAULTS: Settings = {
   buzz: true,
   hide: false,
   tradeRate: 100,
+  offer: 75,
   region: 'au',
   box: 'main',
   notify: true,
   rate: {},
   saveScans: true,
+  wifi: false,
+  talk: true,
   sort: { min: 2, cur: 'AUD', wanted: true, dex: false, voice: true },
   trainer: { name: '', shell: 'red', worth: false, team: [] },
 };
